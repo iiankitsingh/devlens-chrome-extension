@@ -1,0 +1,36 @@
+{
+  "manifest_version": 3,
+  "name": "DevLens \u2014 Developer Super Inspector",
+  "version": "1.0",
+  "description": "Chrome DevTools but modern, AI-powered, and easier to use.",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "webRequest",
+    "storage"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "css": ["styles.css"],
+      "js": ["utils/detector.js", "content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "DevLens Panel"
+  },
+  "web_accessible_resources": [
+    {
+      "resources": ["icons/*", "styles.css"],
+      "matches": ["<all_urls>"]
+    }
+  ]
+}
