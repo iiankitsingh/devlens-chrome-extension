@@ -174,6 +174,71 @@ class TechDetector {
     ];
   }
 
+
+  // Logo domains: the panel shows each provider's logo via a favicon
+  // lookup for these domains (with graceful fallback to text-only).
+  static logoDomain(name) {
+    const base = name.replace(/\s+[\d.]+$/, '');
+    const map = {
+      'React': 'react.dev', 'Next.js': 'nextjs.org', 'Vue.js': 'vuejs.org',
+      'Nuxt': 'nuxt.com', 'Angular': 'angular.dev', 'Svelte': 'svelte.dev',
+      'SvelteKit': 'svelte.dev', 'Gatsby': 'gatsbyjs.com', 'Remix': 'remix.run',
+      'Astro': 'astro.build', 'Preact': 'preactjs.com', 'Ember.js': 'emberjs.com',
+      'Backbone.js': 'backbonejs.org', 'jQuery': 'jquery.com',
+      'Alpine.js': 'alpinejs.dev', 'htmx': 'htmx.org',
+      'Lodash / Underscore': 'lodash.com', 'Axios': 'axios-http.com',
+      'Socket.IO': 'socket.io', 'Three.js': 'threejs.org', 'GSAP': 'gsap.com',
+      'Moment.js': 'momentjs.com',
+      'WordPress': 'wordpress.org', 'WooCommerce': 'woocommerce.com',
+      'Shopify': 'shopify.com', 'Magento': 'magento.com', 'Drupal': 'drupal.org',
+      'Joomla': 'joomla.org', 'Ghost': 'ghost.org', 'Wix': 'wix.com',
+      'Squarespace': 'squarespace.com', 'Webflow': 'webflow.com',
+      'Blogger': 'blogger.com',
+      'Tailwind CSS': 'tailwindcss.com', 'Bootstrap': 'getbootstrap.com',
+      'Material UI': 'mui.com', 'Ant Design': 'ant.design',
+      'Chakra UI': 'chakra-ui.com', 'Framer Motion': 'framer.com',
+      'Font Awesome': 'fontawesome.com', 'Google Fonts': 'fonts.google.com',
+      'Adobe Fonts': 'fonts.adobe.com',
+      'Google Tag Manager': 'tagmanager.google.com',
+      'Google Analytics': 'analytics.google.com', 'Meta Pixel': 'facebook.com',
+      'TikTok Pixel': 'tiktok.com', 'LinkedIn Insight': 'linkedin.com',
+      'X (Twitter) Pixel': 'x.com', 'Snapchat Pixel': 'snapchat.com',
+      'Pinterest Tag': 'pinterest.com', 'Hotjar': 'hotjar.com',
+      'Microsoft Clarity': 'clarity.microsoft.com', 'Mixpanel': 'mixpanel.com',
+      'Amplitude': 'amplitude.com', 'Segment': 'segment.com',
+      'PostHog': 'posthog.com', 'Heap': 'heap.io', 'FullStory': 'fullstory.com',
+      'Matomo': 'matomo.org', 'Plausible': 'plausible.io',
+      'Yandex Metrica': 'yandex.com', 'Sentry': 'sentry.io',
+      'LogRocket': 'logrocket.com',
+      'Intercom': 'intercom.com', 'Drift': 'drift.com', 'Crisp': 'crisp.chat',
+      'Zendesk': 'zendesk.com', 'HubSpot': 'hubspot.com',
+      'Salesforce': 'salesforce.com', 'Mailchimp': 'mailchimp.com',
+      'Klaviyo': 'klaviyo.com', 'Tawk.to': 'tawk.to',
+      'LiveChat': 'livechat.com', 'Freshchat': 'freshworks.com',
+      'Stripe': 'stripe.com', 'PayPal': 'paypal.com', 'Razorpay': 'razorpay.com',
+      'Checkout.com': 'checkout.com', 'Adyen': 'adyen.com', 'Square': 'squareup.com',
+      'Supabase': 'supabase.com', 'Firebase': 'firebase.google.com',
+      'Auth0': 'auth0.com', 'Clerk': 'clerk.com', 'Algolia': 'algolia.com',
+      'Google Maps': 'maps.google.com', 'Mapbox': 'mapbox.com',
+      'Leaflet': 'leafletjs.com', 'Cloudinary': 'cloudinary.com',
+      'YouTube Embed': 'youtube.com', 'Vimeo Embed': 'vimeo.com',
+      'reCAPTCHA': 'google.com', 'hCaptcha': 'hcaptcha.com',
+      'Cloudflare Turnstile': 'cloudflare.com', 'Optimizely': 'optimizely.com',
+      'VWO': 'vwo.com', 'LaunchDarkly': 'launchdarkly.com',
+      'Vercel': 'vercel.com', 'Netlify': 'netlify.com',
+      'Cloudflare': 'cloudflare.com', 'AWS CloudFront': 'aws.amazon.com',
+      'Amazon S3': 'aws.amazon.com', 'Microsoft Azure': 'azure.microsoft.com',
+      'Google Cloud': 'cloud.google.com', 'GitHub Pages': 'github.com',
+      'Fastly': 'fastly.com', 'Akamai': 'akamai.com', 'Nginx': 'nginx.org',
+      'Apache': 'apache.org', 'LiteSpeed': 'litespeedtech.com',
+      'Microsoft IIS': 'microsoft.com',
+      'PHP': 'php.net', 'ASP.NET': 'dotnet.microsoft.com',
+      'Express / Node.js': 'expressjs.com', 'Django': 'djangoproject.com',
+      'Laravel': 'laravel.com', 'Ruby on Rails': 'rubyonrails.org',
+    };
+    return map[base] || null;
+  }
+
   static detect(globals = {}, headers = {}) {
     const sig = this.signals();
     const results = {
