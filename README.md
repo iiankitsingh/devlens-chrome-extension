@@ -2,7 +2,7 @@
 
 DevLens is a modern, high-performance Chrome extension built to intuitively inspect, analyze, and understand any website in real-time. Designed with an extremely polished Apple-like aesthetic, it brings a suite of powerful developer tools straight to your page without slowing you down. 
 
-![DevLens Demo](popup.html)
+To try DevLens, follow the installation steps below.
 
 ## 🌟 Features
 
@@ -14,12 +14,12 @@ DevLens is a modern, high-performance Chrome extension built to intuitively insp
 
 ## 🛠️ Installation
 
-1. Clone or download this project folder `devlens-extension`.
+1. Clone or download this repository.
 2. Open Google Chrome.
 3. Type `chrome://extensions/` in your search bar and hit Enter.
 4. Enable **"Developer mode"** in the top right corner.
 5. Click the **"Load unpacked"** button in the top left corner.
-6. Select the `devlens-extension` folder.
+6. Select the repository folder containing `manifest.json`.
 7. Open any website, and look for the beautiful **"🔍" FAB** at the bottom right corner of the page.
 
 ## ✨ Tech Features
