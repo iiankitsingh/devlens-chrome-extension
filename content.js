@@ -171,7 +171,7 @@
     lastDetection = res;
     let html = '';
     const categories = [
-      { key: 'frontend', icon: '🎨', title: 'Frontend' },
+      { key: 'frontend', icon: '🎨', title: 'Frameworks / Frontend' },
       { key: 'cms', icon: '🧩', title: 'CMS / E-commerce' },
       { key: 'ui', icon: '💅', title: 'Styling / UI' },
       { key: 'analytics', icon: '📊', title: 'Analytics & Pixels' },
@@ -179,27 +179,31 @@
       { key: 'payments', icon: '💳', title: 'Payments' },
       { key: 'backend', icon: '🛠️', title: 'Backend / APIs' },
       { key: 'security', icon: '🛡️', title: 'Security / Testing' },
-      { key: 'hosting', icon: '☁️', title: 'Hosting / CDN / Server' }
+      { key: 'hosting', icon: '☁️', title: 'CDN / Hosting / Server' }
     ];
 
-    let hasAny = false;
+    // Show every category (like Wappalyzer), with "Not detected" where a
+    // site uses nothing we recognise in that category.
+    let total = 0;
     categories.forEach(cat => {
-      if (res[cat.key] && res[cat.key].length > 0) {
-        hasAny = true;
-        html += `<div style="margin-bottom:12px">
-                  <div style="font-size:12px; color:#888; margin-bottom:4px; text-transform:uppercase; letter-spacing:1px;">${cat.icon} ${cat.title}</div>`;
-        res[cat.key].forEach(item => {
-          html += `<span class="devlens-tag">${item}</span>`;
+      const items = res[cat.key] || [];
+      total += items.length;
+      html += `<div style="margin-bottom:12px">
+                <div style="font-size:12px; color:#888; margin-bottom:4px; text-transform:uppercase; letter-spacing:1px;">${cat.icon} ${cat.title}</div>`;
+      if (items.length) {
+        items.forEach(item => {
+          const domain = window.TechDetector.logoDomain?.(item);
+          const logo = domain
+            ? `<img class="devlens-tag-logo" data-domain="${domain}" alt="" style="width:16px;height:16px;border-radius:4px;">`
+            : '';
+          html += `<span class="devlens-tag" style="display:inline-flex;align-items:center;gap:6px;">${logo}${item}</span>`;
         });
-        html += `</div>`;
+      } else {
+        html += `<span style="font-size:12px; color:#aaa;">Not detected</span>`;
       }
+      html += `</div>`;
     });
-
-    if (!hasAny) html = '<p style="font-size:13px; color:#888;">No clear frameworks detected.</p>';
-    else {
-      const total = Object.values(res).reduce((n, arr) => n + arr.length, 0);
-      html = `<p style="font-size:12px; color:#888; margin:0 0 12px;">${total} technologies detected on ${location.hostname}</p>` + html;
-    }
+    html = `<p style="font-size:12px; color:#888; margin:0 0 12px;">${total} technologies detected on ${location.hostname}</p>` + html;
 
     // Add Performance
     const perfData = window.performance.timing;
@@ -215,7 +219,14 @@
       `;
     }
 
-    shadow.getElementById('tech-stack-container').innerHTML = html;
+    const container = shadow.getElementById('tech-stack-container');
+    container.innerHTML = html;
+    // Provider logos via favicon lookup; hide gracefully if a site's CSP
+    // or network blocks them (text tag remains).
+    container.querySelectorAll('img.devlens-tag-logo').forEach(img => {
+      img.onerror = () => img.remove();
+      img.src = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(img.dataset.domain)}&sz=64`;
+    });
   }
 
   // --- AI Explanations ---
