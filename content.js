@@ -1,11 +1,16 @@
 // Inject the DevLens Panel into the page
 (function () {
-  if (document.getElementById('devlens-root')) return;
+  const existing = document.getElementById('devlens-root');
+  if (existing && existing.isConnected) return;
+  if (existing) existing.remove();
 
   const HOST = document.createElement('div');
   HOST.id = 'devlens-root';
+  // Inline host styles so the button/panel show even if the page CSP or a
+  // manual (popup-triggered) injection delays styles.css.
+  HOST.style.cssText = 'all:initial;position:fixed;top:0;left:0;width:0;height:0;z-index:2147483647;';
   HOST.attachShadow({ mode: 'open' }); // Shadow DOM to isolate styles
-  document.body.appendChild(HOST);
+  (document.body || document.documentElement).appendChild(HOST);
 
   const shadow = HOST.shadowRoot;
 
@@ -24,10 +29,10 @@
 
   const uiHTML = `
     <div class="devlens-container">
-      <div class="devlens-fab" id="dl-fab" title="Open DevLens">🔍</div>
+      <div class="devlens-fab" id="dl-fab" title="Open DevLens"><img src="${chrome.runtime.getURL('icons/icon128.png')}" alt="DevLens" style="width:34px;height:34px;pointer-events:none;"></div>
       <div class="devlens-panel" id="dl-panel">
         <div class="devlens-header">
-          <h2>DevLens</h2>
+          <h2 style="display:flex;align-items:center;gap:8px;"><img src="${chrome.runtime.getURL('icons/icon128.png')}" alt="" style="width:26px;height:26px;">DevLens</h2>
           <button class="devlens-close" id="dl-close">✕</button>
         </div>
         <div class="devlens-tabs">
@@ -110,6 +115,7 @@
   const panes = shadow.querySelectorAll('.devlens-pane');
 
   function openPanel() {
+    if (!HOST.isConnected) (document.body || document.documentElement).appendChild(HOST);
     panel.classList.add('open');
     fab.style.display = 'none';
     runAnalysis();
@@ -139,51 +145,74 @@
     if (request.type === 'TOGGLE_DEVLENS') {
       if (panel.classList.contains('open')) closePanel();
       else openPanel();
+      sendResponse({ ok: true, open: panel.classList.contains('open') });
     }
     if (request.type === 'API_DETECTED') {
       renderApiRequest(request.payload);
     }
   });
 
-  // --- Tech Stack Analysis ---
-  function runAnalysis() {
+  // --- Tech Stack Analysis (Wappalyzer-style) ---
+  let lastDetection = null;
+  async function runAnalysis() {
     if (!window.TechDetector) return;
-    const res = window.TechDetector.detect();
+    // Page globals + response headers come from the background worker:
+    // the isolated content script cannot see either directly.
+    let globals = {}, headers = {};
+    try {
+      const [g, h] = await Promise.all([
+        chrome.runtime.sendMessage({ type: 'DETECT_PAGE_GLOBALS' }).catch(() => null),
+        chrome.runtime.sendMessage({ type: 'GET_HEADERS' }).catch(() => null),
+      ]);
+      globals = g?.globals || {};
+      headers = h?.headers || {};
+    } catch (e) { /* fall back to DOM-only detection */ }
+    const res = window.TechDetector.detect(globals, headers);
+    lastDetection = res;
     let html = '';
     const categories = [
       { key: 'frontend', icon: '🎨', title: 'Frontend' },
+      { key: 'cms', icon: '🧩', title: 'CMS / E-commerce' },
       { key: 'ui', icon: '💅', title: 'Styling / UI' },
-      { key: 'hosting', icon: '☁️', title: 'Hosting' },
-      { key: 'analytics', icon: '📊', title: 'Analytics' }
+      { key: 'analytics', icon: '📊', title: 'Analytics & Pixels' },
+      { key: 'marketing', icon: '💬', title: 'Marketing / Chat' },
+      { key: 'payments', icon: '💳', title: 'Payments' },
+      { key: 'backend', icon: '🛠️', title: 'Backend / APIs' },
+      { key: 'security', icon: '🛡️', title: 'Security / Testing' },
+      { key: 'hosting', icon: '☁️', title: 'Hosting / CDN / Server' }
     ];
 
     let hasAny = false;
     categories.forEach(cat => {
       if (res[cat.key] && res[cat.key].length > 0) {
         hasAny = true;
-        html += \`<div style="margin-bottom:12px">
-                  <div style="font-size:12px; color:#888; margin-bottom:4px; text-transform:uppercase; letter-spacing:1px;">\${cat.icon} \${cat.title}</div>\`;
+        html += `<div style="margin-bottom:12px">
+                  <div style="font-size:12px; color:#888; margin-bottom:4px; text-transform:uppercase; letter-spacing:1px;">${cat.icon} ${cat.title}</div>`;
         res[cat.key].forEach(item => {
-          html += \`<span class="devlens-tag">\${item}</span>\`;
+          html += `<span class="devlens-tag">${item}</span>`;
         });
-        html += \`</div>\`;
+        html += `</div>`;
       }
     });
 
     if (!hasAny) html = '<p style="font-size:13px; color:#888;">No clear frameworks detected.</p>';
+    else {
+      const total = Object.values(res).reduce((n, arr) => n + arr.length, 0);
+      html = `<p style="font-size:12px; color:#888; margin:0 0 12px;">${total} technologies detected on ${location.hostname}</p>` + html;
+    }
 
     // Add Performance
     const perfData = window.performance.timing;
     if (perfData && perfData.loadEventEnd > 0) {
       const loadTime = perfData.loadEventEnd - perfData.navigationStart;
-      html += \`
+      html += `
         <div style="margin-top:16px; padding-top:16px; border-top:1px solid rgba(128,128,128,0.2)">
           <div style="display:flex; justify-content:space-between; align-items:center;">
              <span>Load Time</span>
-             <strong style="color: \${loadTime < 2000 ? '#34c759' : '#ff9500'}">\${(loadTime/1000).toFixed(2)}s</strong>
+             <strong style="color: ${loadTime < 2000 ? '#34c759' : '#ff9500'}">${(loadTime/1000).toFixed(2)}s</strong>
           </div>
         </div>
-      \`;
+      `;
     }
 
     shadow.getElementById('tech-stack-container').innerHTML = html;
@@ -197,15 +226,15 @@
     setTimeout(() => {
       let guess = "This site appears to use";
       if (window.TechDetector) {
-        const d = window.TechDetector.detect();
-        if (d.frontend.length) guess += \` \${d.frontend.join(' and ')}\`;
+        const d = lastDetection || window.TechDetector.detect();
+        if (d.frontend.length) guess += ` ${d.frontend.join(' and ')}`;
         else guess += " custom JavaScript";
-        if (d.hosting.length) guess += \`, hosted on \${d.hosting[0]}\`;
-        if (d.ui.length) guess += \`, styled with \${d.ui.join(', ')}\`;
+        if (d.hosting.length) guess += `, hosted on ${d.hosting[0]}`;
+        if (d.ui.length) guess += `, styled with ${d.ui.join(', ')}`;
       }
       guess += ". <br><br><b>Optimization Suggestion:</b> Implement lazy-loading for off-screen images and ensure text compression (Brotli/Gzip) is enabled for static assets to improve First Contentful Paint.";
       
-      aiResult.innerHTML = \`<div style="background:rgba(94, 92, 230, 0.1); padding:16px; border-radius:12px; border:1px solid rgba(94, 92, 230, 0.2); line-height:1.5;">\${guess}</div>\`;
+      aiResult.innerHTML = `<div style="background:rgba(94, 92, 230, 0.1); padding:16px; border-radius:12px; border:1px solid rgba(94, 92, 230, 0.2); line-height:1.5;">${guess}</div>`;
       aiResult.style.display = 'block';
       aiBtn.innerHTML = '✨ Rethink Explanation';
     }, 1500); // Fake delay for UX
@@ -296,13 +325,13 @@
     const card = document.createElement('div');
     card.style.cssText = 'background:rgba(0,0,0,0.03); border-radius:8px; padding:10px; margin-bottom:8px; font-family:monospace; font-size:11px;';
     
-    card.innerHTML = \`
+    card.innerHTML = `
       <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
-        <span style="font-weight:bold; color:\${req.method === 'POST' ? '#af52de' : '#007aff'}">\${req.method}</span>
-        <span style="color:\${color};">\${req.statusCode}</span>
+        <span style="font-weight:bold; color:${req.method === 'POST' ? '#af52de' : '#007aff'}">${req.method}</span>
+        <span style="color:${color};">${req.statusCode}</span>
       </div>
-      <div style="word-break:break-all; color:#1d1d1f; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">\${req.url}</div>
-    \`;
+      <div style="word-break:break-all; color:#1d1d1f; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${req.url}</div>
+    `;
     if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
        card.style.background = 'rgba(255,255,255,0.05)';
        card.style.color = '#fff';
@@ -319,16 +348,16 @@
         const load = perfData.loadEventEnd - perfData.navigationStart;
         const domReady = perfData.domContentLoadedEventEnd - perfData.navigationStart;
         
-        let html = \`
+        let html = `
            <div style="display:flex; justify-content:space-between; padding:12px; background:rgba(0,0,0,0.03); border-radius:8px; margin-bottom:8px;">
                <span>DOM Ready</span>
-               <strong style="color:#007aff">\${(domReady/1000).toFixed(2)}s</strong>
+               <strong style="color:#007aff">${(domReady/1000).toFixed(2)}s</strong>
            </div>
            <div style="display:flex; justify-content:space-between; padding:12px; background:rgba(0,0,0,0.03); border-radius:8px; margin-bottom:8px;">
                <span>Full Load</span>
-               <strong style="color:\${load < 2000 ? '#34c759' : '#ff9500'}">\${(load > 0 ? (load/1000).toFixed(2) : '-')}s</strong>
+               <strong style="color:${load < 2000 ? '#34c759' : '#ff9500'}">${(load > 0 ? (load/1000).toFixed(2) : '-')}s</strong>
            </div>
-        \`;
+        `;
         
         // Count resources
         const res = window.performance.getEntriesByType('resource');
@@ -339,12 +368,12 @@
         });
 
         if (scriptSize > 0) {
-            html += \`
+            html += `
                 <div style="display:flex; justify-content:space-between; padding:12px; background:rgba(0,0,0,0.03); border-radius:8px; margin-bottom:8px;">
                    <span>JS Bundle Size</span>
-                   <strong style="color:\${scriptSize > 2000000 ? '#ff3b30' : '#1d1d1f'}">\${(scriptSize/1024/1024).toFixed(2)} MB</strong>
+                   <strong style="color:${scriptSize > 2000000 ? '#ff3b30' : '#1d1d1f'}">${(scriptSize/1024/1024).toFixed(2)} MB</strong>
                 </div>
-            \`;
+            `;
         }
         
         shadow.getElementById('perf-data').innerHTML = html;

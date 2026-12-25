@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>DevLens</title>
+  <link rel="icon" type="image/png" href="icons/icon32.png">
   <style>
     :root {
       --bg-light: #ffffff;
@@ -67,20 +68,14 @@
   </style>
 </head>
 <body>
-  <h1>DevLens 🔍</h1>
-  <p>The Developer Super Inspector. Click the floating button on the page or the button below to toggle the DevLens panel.</p>
-  
+  <h1 style="display:flex;align-items:center;gap:10px;"><img src="icons/icon48.png" alt="DevLens logo" width="32" height="32">DevLens</h1>
+  <p>The Developer Super Inspector. Click the floating lens button on the page or the button below to toggle the DevLens panel.</p>
+
   <button class="btn" id="toggleBtn">Toggle DevLens Panel</button>
+  <p id="status" style="margin:12px 0 0;font-size:13px;color:#ff3b30;"></p>
 
   <div class="footer">DevLens &copy; 2026</div>
 
-  <script>
-    document.getElementById('toggleBtn').addEventListener('click', async () => {
-      let [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-      if (tab.id) {
-        chrome.tabs.sendMessage(tab.id, { type: "TOGGLE_DEVLENS" });
-      }
-    });
-  </script>
+  <script src="popup.js"></script>
 </body>
 </html>
